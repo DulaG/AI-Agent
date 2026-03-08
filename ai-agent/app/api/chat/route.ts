@@ -4,9 +4,7 @@ import { NextResponse } from "next/server";
 const client = new BedrockRuntimeClient({ region: "us-east-1" });
 const modelId = "us.anthropic.claude-sonnet-4-6";
 
-// ==========================================
 // 1. DEFINE OUR AGENT'S TOOLS
-// ==========================================
 const myTools = {
   tools: [
     {
@@ -27,9 +25,7 @@ const myTools = {
   ]
 };
 
-// ==========================================
-// 2. THE ACTUAL FUNCTION TO RUN
-// ==========================================
+// 2. THE ACTUAL FUNCTION TO RUN OUR BACKEND TOOL (THIS WOULD BE WHERE YOU CALL YOUR REAL API IN A PRODUCTION APP)
 function fetchDummyWeather(city: string) {
   console.log(`[BACKEND] Agent triggered weather search for: ${city}`);
   // In a real app, you would fetch data from a weather API here.
@@ -52,9 +48,8 @@ export async function POST(req: Request) {
     if (!messages || !Array.isArray(messages)) return NextResponse.json({ error: "Invalid request format" }, { status: 400 });
     if (messages.length > 20) return NextResponse.json({ error: "Conversation history too long" }, { status: 413 });
 
-    // ==========================================
     // 3. FIRST CALL TO AWS (WITH TOOLS ATTACHED)
-    // ==========================================
+  
     let command = new ConverseCommand({
       modelId,
       messages,
@@ -64,9 +59,9 @@ export async function POST(req: Request) {
     let response = await client.send(command);
     let aiMessage = response.output?.message;
 
-    // ==========================================
+   
     // 4. THE ORCHESTRATION LOOP (CHECK FOR TOOL USE)
-    // ==========================================
+  
     if (response.stopReason === "tool_use" && aiMessage) {
       // The AI decided it needs a tool!
       // First, add the AI's tool request to the chat history
