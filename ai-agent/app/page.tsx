@@ -18,7 +18,7 @@ export default function Home() {
     "Explain Next.js API routes",
     "Explain something interesting about AWS Bedrock",
     "Suggest a good movie to watch",
-    "What can you do with Bedrock?",
+    "What's the weather like in Colombo?",
   ];
 
   // UPGRADED: Now accepts an optional string so clicking a chip auto-sends the message
