@@ -16,9 +16,9 @@ export default function Home() {
   // NEW: Our list of pre-prepared starter prompts!
   const suggestions = [
     "Explain Next.js API routes",
-    "How does an XGBoost model work?",
-    "Common issues with 1AZ-FSE engines",
-    "Tips for playing Reyna in Valorant"
+    "Explain something interesting about AWS Bedrock",
+    "Suggest a good movie to watch",
+    "What can you do with Bedrock?",
   ];
 
   // UPGRADED: Now accepts an optional string so clicking a chip auto-sends the message
