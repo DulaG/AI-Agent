@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { HeaderBot, FloatingBot } from "./components/AnimatedBots";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { VoiceAgent } from "./components/VoiceAgent";
 
 type Message = {
@@ -23,36 +24,53 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
-  // Memory & Voice State
+  // Memory, Voice & UI State
   const [sessionId, setSessionId] = useState("");
   const [savedSessions, setSavedSessions] = useState<ChatSession[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState("");
 
-  // Initialize and Load Saved Sessions
+  // Filtered sessions based on search query
+  const filteredSessions = savedSessions.filter(s =>
+    s.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // Toggle theme and persist to localStorage
+  const toggleTheme = () => {
+    setIsDarkMode(prev => {
+      const next = !prev;
+      localStorage.setItem("slt_theme", next ? "dark" : "light");
+      return next;
+    });
+  };
+
+  // Initialize and Load Saved Sessions + Theme
   useEffect(() => {
-    // 🟢 Pull real history from the browser's local storage
     const stored = localStorage.getItem("slt_chat_sessions");
-
     if (stored) {
       const parsedSessions: ChatSession[] = JSON.parse(stored);
       setSavedSessions(parsedSessions);
-
-      // Load the most recent chat automatically
-      if (parsedSessions.length > 0) {
-        setSessionId(parsedSessions[0].id);
-        setMessages(parsedSessions[0].history);
-      } else {
-        createNewSession();
-      }
-    } else {
-      createNewSession();
     }
-
-    return () => {
-      // cleanup
-    };
+    const savedTheme = localStorage.getItem("slt_theme");
+    if (savedTheme) setIsDarkMode(savedTheme === "dark");
+    // Always open a new blank chat on page load/refresh
+    createNewSession();
   }, []);
+
+  // Save an edited user message: truncate history to that turn and re-send
+  const saveEdit = async (index: number) => {
+    const trimmed = editingText.trim();
+    if (!trimmed) return;
+    setEditingIndex(null);
+    // Keep all messages up to (not including) the edited message
+    const truncated = messages.slice(0, index);
+    setMessages(truncated);
+    await sendMessage(trimmed, truncated);
+  };
 
   // 🟢 Helper to generate a fresh chat
   const createNewSession = () => {
@@ -116,11 +134,11 @@ export default function Home() {
     recognition.start();
   };
 
-  const sendMessage = async (overrideText?: string | React.MouseEvent) => {
+  const sendMessage = async (overrideText?: string | React.MouseEvent, baseHistory?: Message[]) => {
     const textToSend = typeof overrideText === "string" ? overrideText : input;
     if (!textToSend.trim() || isLoading) return;
 
-    const newMessages: Message[] = [...messages, { role: "user", content: [{ text: textToSend }] }];
+    const newMessages: Message[] = [...(baseHistory ?? messages), { role: "user", content: [{ text: textToSend }] }];
     setMessages(newMessages);
     setInput("");
     setIsLoading(true);
@@ -185,7 +203,7 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex bg-slate-950 text-slate-50 font-sans selection:bg-[#00AD53]/30 overflow-hidden">
+    <div className={`h-screen flex font-sans selection:bg-[#00AD53]/30 overflow-hidden transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-slate-50' : 'bg-gray-100 text-gray-900'}`}>
 
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
         <div className="absolute top-20 left-10 w-96 h-96 bg-[#005B9F]/10 rounded-full blur-3xl animate-pulse"></div>
@@ -205,27 +223,65 @@ export default function Home() {
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #00AD53; }
       `}} />
 
-      <div className={`shrink-0 transition-all duration-300 ease-in-out flex flex-col border-r border-slate-800 bg-slate-900/80 backdrop-blur-md z-20 overflow-hidden ${isSidebarOpen ? 'w-64 sm:w-72' : 'w-0'
-        }`}>
+      <div className={`shrink-0 transition-all duration-300 ease-in-out flex flex-col border-r z-20 overflow-hidden ${isSidebarOpen ? 'w-64 sm:w-72' : 'w-0'} ${isDarkMode ? 'border-slate-800 bg-slate-900/80 backdrop-blur-md' : 'border-gray-300 bg-white/90 backdrop-blur-md'}`}>
         <div className="p-4 flex flex-col h-full w-64 sm:w-72">
 
-          {/* 🟢 NEW CHAT BUTTON */}
+          {/* NEW CHAT BUTTON */}
           <button
             onClick={createNewSession}
-            className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-[#005B9F]/20 to-transparent hover:bg-[#00AD53]/10 border border-[#74A5D7]/30 hover:border-[#00AD53]/50 rounded-xl transition-all text-sm font-semibold mb-6 shadow-sm mt-12 sm:mt-0 text-white hover:text-[#00AD53]"
+            className={`flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-[#005B9F]/20 to-transparent hover:bg-[#00AD53]/10 border border-[#74A5D7]/30 hover:border-[#00AD53]/50 rounded-xl transition-all text-sm font-semibold mb-4 shadow-sm mt-12 sm:mt-0 hover:text-[#00AD53] ${isDarkMode ? 'text-white' : 'text-gray-800'}`}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
             New chat
           </button>
 
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3 px-2">Recent</div>
+          {/* SEARCH BAR */}
+          <div className="relative mb-3">
+            <svg className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDarkMode ? 'text-slate-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search chats..."
+              className={`w-full pl-9 pr-3 py-2 rounded-xl text-sm outline-none border transition-all ${isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-200 placeholder-slate-500 focus:border-[#74A5D7]/60' : 'bg-gray-100 border-gray-300 text-gray-800 placeholder-gray-400 focus:border-[#005B9F]/50'}`}
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className={`absolute right-2.5 top-1/2 -translate-y-1/2 ${isDarkMode ? 'text-slate-400 hover:text-white' : 'text-gray-400 hover:text-gray-700'}`}>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            )}
+          </div>
+
+          {/* DARK / LIGHT MODE TOGGLE */}
+          {/* <button
+            onClick={toggleTheme}
+            className={`flex items-center justify-between w-full px-4 py-2.5 rounded-xl border text-sm font-medium transition-all mb-4 ${isDarkMode ? 'bg-slate-800/60 border-slate-700 text-slate-300 hover:border-[#74A5D7]/50 hover:text-white' : 'bg-gray-100 border-gray-300 text-gray-700 hover:border-[#005B9F]/40 hover:text-gray-900'}`}
+          >
+            <span className="flex items-center gap-2">
+              {isDarkMode ? (
+                <svg className="w-4 h-4 text-yellow-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+              ) : (
+                <svg className="w-4 h-4 text-[#005B9F]" fill="currentColor" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" /></svg>
+              )}
+              {isDarkMode ? 'Light Mode' : 'Dark Mode'}
+            </span>
+            <span className={`text-xs px-2 py-0.5 rounded-full ${isDarkMode ? 'bg-slate-700 text-slate-400' : 'bg-gray-200 text-gray-500'}`}>
+              {isDarkMode ? 'ON' : 'OFF'}
+            </span>
+          </button>*/}
+
+          <div className={`text-xs font-semibold uppercase tracking-wider mb-3 px-2 ${isDarkMode ? 'text-slate-500' : 'text-gray-400'}`}>
+            {searchQuery ? `Results (${filteredSessions.length})` : 'Recent'}
+          </div>
           <div className="flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-2">
 
-            {/* 🟢 RENDER REAL SAVED SESSIONS */}
-            {savedSessions.length === 0 ? (
-              <div className="text-slate-600 text-xs px-2 italic">No recent chats.</div>
+            {/* RENDER FILTERED SAVED SESSIONS */}
+            {filteredSessions.length === 0 ? (
+              <div className={`text-xs px-2 italic ${isDarkMode ? 'text-slate-600' : 'text-gray-400'}`}>
+                {searchQuery ? `No chats matching "${searchQuery}"` : 'No recent chats.'}
+              </div>
             ) : (
-              savedSessions.map((session) => (
+              filteredSessions.map((session) => (
                 <div key={session.id} className="relative group/item">
                   <button
                     onClick={() => {
@@ -234,21 +290,17 @@ export default function Home() {
                       if (window.innerWidth < 640) setIsSidebarOpen(false);
                     }}
                     className={`w-full text-left px-3 py-3 pr-8 rounded-xl transition-all flex flex-col gap-1 group ${sessionId === session.id
-                      ? "bg-slate-800 border border-slate-700 shadow-md text-white"
-                      : "hover:bg-slate-800/50 text-slate-400 hover:text-slate-200 border border-transparent"
+                      ? isDarkMode ? 'bg-slate-800 border border-slate-700 shadow-md text-white' : 'bg-blue-50 border border-blue-200 shadow-md text-gray-900'
+                      : isDarkMode ? 'hover:bg-slate-800/50 text-slate-400 hover:text-slate-200 border border-transparent' : 'hover:bg-gray-100 text-gray-500 hover:text-gray-800 border border-transparent'
                       }`}
                   >
                     <div className="flex items-center gap-2">
-                      <svg className={`w-4 h-4 shrink-0 transition-colors ${sessionId === session.id ? "text-[#00AD53]" : "text-slate-500 group-hover:text-[#74A5D7]"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+                      <svg className={`w-4 h-4 shrink-0 transition-colors ${sessionId === session.id ? 'text-[#00AD53]' : isDarkMode ? 'text-slate-500 group-hover:text-[#74A5D7]' : 'text-gray-400 group-hover:text-[#005B9F]'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
                       <span className="truncate text-sm font-medium">{session.title}</span>
                     </div>
                   </button>
-                  {/* Delete button — appears on row hover */}
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteSession(session.id);
-                    }}
+                    onClick={(e) => { e.stopPropagation(); deleteSession(session.id); }}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg opacity-0 group-hover/item:opacity-100 transition-all text-slate-500 hover:text-red-400 hover:bg-red-500/10"
                     title="Delete chat"
                   >
@@ -263,7 +315,7 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col h-full relative z-10 transition-all duration-300">
+      <div className={`flex-1 flex flex-col h-full relative z-10 transition-all duration-300 ${isDarkMode ? '' : ''}`}>
         <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-30">
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -288,7 +340,7 @@ export default function Home() {
             </div>
 
             {/* Voice Agent launch button */}
-            <button
+            {/*<button
               onClick={() => setIsVoiceAgentOpen(true)}
               className="flex items-center gap-2.5 px-5 py-2.5 bg-gradient-to-r from-[#005B9F]/80 to-[#8B5CF6]/80 hover:from-[#005B9F] hover:to-[#8B5CF6] text-white rounded-full text-sm font-semibold shadow-lg hover:shadow-[#8B5CF6]/30 hover:scale-105 active:scale-95 transition-all border border-white/10 backdrop-blur-sm"
             >
@@ -298,10 +350,10 @@ export default function Home() {
               </svg>
               Voice Agent
               <span className="inline-flex h-2 w-2 rounded-full bg-[#00AD53] animate-pulse" />
-            </button>
+            </button>*/}
           </header>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar bg-slate-900/50 backdrop-blur-xl rounded-3xl p-5 sm:p-7 mb-6 shadow-2xl border border-slate-700/50 flex flex-col gap-5">
+          <div className={`flex-1 overflow-y-auto custom-scrollbar backdrop-blur-xl rounded-3xl p-5 sm:p-7 mb-6 shadow-2xl flex flex-col gap-5 ${isDarkMode ? 'bg-slate-900/50 border border-slate-700/50' : 'bg-white/80 border border-gray-200'}`}>
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center h-full text-slate-400 opacity-90 w-full animate-glow rounded-2xl p-8">
                 <p className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#74A5D7] to-[#00AD53] mb-2">How can I help you today?</p>
@@ -317,12 +369,60 @@ export default function Home() {
 
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-slide-up`} style={{ animationDelay: `${i * 50}ms` }}>
-                <div className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-6 py-4 shadow-lg ${msg.role === "user"
-                  ? "bg-gradient-to-br from-[#005B9F] to-[#024285] text-white rounded-br-md border border-[#74A5D7]/20"
-                  : "bg-slate-800/90 backdrop-blur-sm border border-slate-700 border-l-2 border-l-[#00AD53] text-slate-50 rounded-bl-md"
-                  }`}>
-                  <div className="flex items-start gap-4">
-                    {msg.role === "assistant" && (
+
+                {/* USER MESSAGE */}
+                {msg.role === "user" ? (
+                  <div className="group/msg relative max-w-[85%] sm:max-w-[80%]">
+                    {editingIndex === i ? (
+                      /* ── EDIT MODE ── */
+                      <div className={`rounded-2xl rounded-br-md border border-[#74A5D7]/40 shadow-lg overflow-hidden`}>
+                        <textarea
+                          autoFocus
+                          value={editingText}
+                          onChange={e => setEditingText(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(i); }
+                            if (e.key === 'Escape') { setEditingIndex(null); }
+                          }}
+                          rows={Math.min(8, editingText.split('\n').length + 1)}
+                          className="w-full bg-[#024285] text-white px-5 py-3 resize-none outline-none text-sm leading-relaxed min-w-[220px]"
+                        />
+                        <div className="flex items-center justify-end gap-2 px-4 py-2 bg-[#013066] border-t border-[#74A5D7]/20">
+                          <button
+                            onClick={() => setEditingIndex(null)}
+                            className="px-3 py-1.5 text-xs text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition-all"
+                          >Cancel</button>
+                          <button
+                            onClick={() => saveEdit(i)}
+                            disabled={!editingText.trim() || isLoading}
+                            className="px-4 py-1.5 text-xs font-semibold bg-[#00AD53] hover:bg-[#008f44] disabled:bg-slate-600 text-white rounded-lg transition-all"
+                          >Save & Send</button>
+                        </div>
+                      </div>
+                    ) : (
+                      /* ── READ MODE ── */
+                      <>
+                        <div className="bg-gradient-to-br from-[#005B9F] to-[#024285] text-white rounded-2xl rounded-br-md border border-[#74A5D7]/20 px-6 py-4 shadow-lg">
+                          <p className="text-white font-medium whitespace-pre-wrap">{msg.content[0]?.text}</p>
+                        </div>
+                        {/* Edit pencil — appears on hover */}
+                        <button
+                          onClick={() => { setEditingIndex(i); setEditingText(msg.content[0]?.text ?? ""); }}
+                          disabled={isLoading}
+                          className="absolute -left-8 top-1/2 -translate-y-1/2 p-1.5 rounded-lg opacity-0 group-hover/msg:opacity-100 transition-all text-slate-500 hover:text-[#74A5D7] hover:bg-slate-800/60 disabled:pointer-events-none"
+                          title="Edit message"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          </svg>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  /* ASSISTANT MESSAGE */
+                  <div className="bg-slate-800/90 backdrop-blur-sm border border-slate-700 border-l-2 border-l-[#00AD53] text-slate-50 rounded-2xl rounded-bl-md max-w-[85%] sm:max-w-[80%] px-6 py-4 shadow-lg">
+                    <div className="flex items-start gap-4">
                       <div className="flex-shrink-0 mt-1">
                         <svg width="24" height="24" viewBox="0 0 100 100" fill="none">
                           <circle cx="50" cy="50" r="45" fill="#005B9F" opacity="0.2" />
@@ -331,14 +431,10 @@ export default function Home() {
                           <path d="M 35 65 Q 50 75 65 65" stroke="#00AD53" strokeWidth="4" fill="none" strokeLinecap="round" />
                         </svg>
                       </div>
-                    )}
-
-                    <div className="flex-1 overflow-hidden min-w-[20px]">
-                      {msg.role === "user" ? (
-                        <p className="text-white font-medium">{msg.content[0]?.text}</p>
-                      ) : (
+                      <div className="flex-1 overflow-hidden min-w-[20px]">
                         <div className="prose prose-invert max-w-none">
                           <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
                             components={{
                               h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-white mb-2 border-b border-slate-700 pb-2" {...props} />,
                               h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-[#00AD53] mt-4 mb-2" {...props} />,
@@ -359,19 +455,17 @@ export default function Home() {
                             {(() => {
                               const rawText = msg.content?.[0]?.text;
                               if (!rawText) return "Connecting to SLT-Mobitel secure network...";
-
                               let textToRender = typeof rawText === 'string' ? rawText : (rawText as any)?.text || JSON.stringify(rawText);
                               textToRender = textToRender.replace(/<function_calls>[\s\S]*?<\/function_result>/g, "");
                               textToRender = textToRender.replace(/<invoke[\s\S]*?<\/invoke>/g, "");
-
                               return textToRender.trim();
                             })()}
                           </ReactMarkdown>
                         </div>
-                      )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             ))}
 
@@ -388,7 +482,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="relative flex items-center gap-2 bg-slate-800/80 backdrop-blur-xl p-2.5 rounded-full border border-slate-700 shadow-2xl hover:border-[#74A5D7]/50 transition-all duration-300">
+          <div className={`relative flex items-center gap-2 backdrop-blur-xl p-2.5 rounded-full border shadow-2xl transition-all duration-300 ${isDarkMode ? 'bg-slate-800/80 border-slate-700 hover:border-[#74A5D7]/50' : 'bg-white border-gray-300 hover:border-[#005B9F]/40'}`}>
 
             <input
               type="text"
@@ -400,17 +494,16 @@ export default function Home() {
                 }
               }}
               placeholder={isListening ? "Listening..." : "Ask about SLT-Mobitel services..."}
-              className="flex-1 bg-transparent border-none outline-none px-3 py-3.5 text-slate-50 placeholder-slate-400 focus:ring-0 text-base"
+              className={`flex-1 bg-transparent border-none outline-none px-3 py-3.5 focus:ring-0 text-base ${isDarkMode ? 'text-slate-50 placeholder-slate-400' : 'text-gray-900 placeholder-gray-400'}`}
             />
 
             <button
               onClick={startListening}
               disabled={isLoading || isListening}
-              className={`p-3 rounded-full transition-all flex items-center justify-center gap-1.5 ${
-                isListening
-                  ? "bg-red-500/20 text-red-400 animate-pulse border border-red-500/50 px-4"
-                  : "bg-slate-700/50 text-slate-400 hover:text-[#00AD53] hover:bg-[#00AD53]/10 border border-transparent hover:border-[#00AD53]/40"
-              }`}
+              className={`p-3 rounded-full transition-all flex items-center justify-center gap-1.5 ${isListening
+                ? "bg-red-500/20 text-red-400 animate-pulse border border-red-500/50 px-4"
+                : "bg-slate-700/50 text-slate-400 hover:text-[#00AD53] hover:bg-[#00AD53]/10 border border-transparent hover:border-[#00AD53]/40"
+                }`}
               title={isListening ? "Listening..." : "Voice Input — mic reply only"}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
