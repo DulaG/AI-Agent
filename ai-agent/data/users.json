@@ -1,0 +1,26 @@
+[
+  {
+    "id": "user-7605ce020620cd49",
+    "username": "Dulshan",
+    "phoneNumber": "+94762071185",
+    "phoneVerified": true,
+    "createdAt": "2026-05-07T06:49:58.781Z",
+    "updatedAt": "2026-05-07T06:50:31.693Z"
+  },
+  {
+    "id": "user-ad9dfc1a6a6a8e5c",
+    "username": "Kalana",
+    "phoneNumber": "+94711231234",
+    "phoneVerified": true,
+    "createdAt": "2026-05-07T07:05:08.864Z",
+    "updatedAt": "2026-05-07T07:05:13.842Z"
+  },
+  {
+    "id": "user-28668bb94fb89626",
+    "username": "TestUser",
+    "phoneNumber": "+94771234567",
+    "phoneVerified": true,
+    "createdAt": "2026-06-18T07:59:50.094Z",
+    "updatedAt": "2026-06-18T08:00:06.913Z"
+  }
+]

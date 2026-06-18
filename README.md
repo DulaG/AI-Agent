@@ -63,6 +63,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser to interact 
 * \`app/api/chat/route.ts\`: The secure backend API that handles the AWS Bedrock connection, security validation, and tool orchestration.
 * \`app/AnimatedBots.tsx\`: Reusable, animated SVG components for the UI.
 * \`next.config.ts\`: Next.js configuration (dev indicators disabled for a cleaner UI).
+* \`DEVELOPER_GUIDE.md\`: Detailed technical documentation, including AWS Architecture and security flow.
 
 ## 🔒 Security Note
 This project explicitly keeps all AWS SDK calls on the server side (`route.ts`). AWS credentials are never exposed to the client browser. The API route is further protected by a custom header validation check to prevent unauthorized external requests.

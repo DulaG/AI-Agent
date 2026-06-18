@@ -3,9 +3,19 @@ import { NextResponse } from 'next/server';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { messages, sessionId } = body;
+    const { messages, sessionId, mode, language } = body;
     
     const lastUserMessage = messages[messages.length - 1].content[0].text;
+
+    // Build the prompt — for voice mode, force short concise answers (2-3 sentences)
+    let finalPrompt = lastUserMessage;
+    if (mode === "voice") {
+      if (language === "si") {
+        finalPrompt = `[Instruction: Reply ONLY in natural Sinhala script. Keep your answer concise — 2 to 3 sentences maximum since this is a voice conversation. You must still use your search tool to find SLT-Mobitel information. Do NOT use markdown, bullet points, lists, or emojis. Speak in flowing natural sentences.]\n\n${lastUserMessage}`;
+      } else {
+        finalPrompt = `[Instruction: This is a voice conversation. Keep your answer concise — 2 to 3 sentences maximum. No markdown, bullet points, lists, or formatting. Speak in natural flowing sentences only.]\n\n${lastUserMessage}`;
+      }
+    }
 
     // Send the prompt AND the sessionId to your Python AgentCore backend
     const agentResponse = await fetch("http://localhost:8080/invocations", {
@@ -14,7 +24,7 @@ export async function POST(request: Request) {
         "Content-Type": "application/json" 
       },
       body: JSON.stringify({ 
-        prompt: lastUserMessage,
+        prompt: finalPrompt,
         session_id: sessionId || "default-session"
       }),
     });
@@ -25,7 +35,7 @@ export async function POST(request: Request) {
 
     const agentData = await agentResponse.json();
 
-    // 🔥 THE FIX: Extract the actual text string from the AWS memory object
+    // Extract the actual text string from the AWS memory object
     let finalText = "";
     
     if (typeof agentData.result === "string") {

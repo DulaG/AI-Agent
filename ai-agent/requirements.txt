@@ -1,3 +1,6 @@
 bedrock-agentcore
 strands-agents
 bedrock-agentcore-starter-toolkit
+python-dotenv
+tavily-python
+boto3

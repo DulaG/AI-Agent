@@ -2,7 +2,7 @@ import boto3
 
 # Initialize Bedrock
 bedrock = boto3.client(service_name='bedrock-runtime', region_name='us-east-1')
-model_id = 'us.anthropic.claude-sonnet-4-6'
+model_id = 'anthropic.claude-haiku-4-5-20251001-v1:0'   
 
 def start_chat():
     print("🤖 AI Chatbot Initialized! (Type 'quit' to stop)")
