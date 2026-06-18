@@ -38,10 +38,10 @@ agents:
       execution_role: arn:aws:iam::248746142974:role/AmazonBedrockAgentCoreSDKCodeBuild-us-east-1-e72c1a7c7a
       source_bucket: bedrock-agentcore-codebuild-sources-248746142974-us-east-1
     memory:
-      mode: NO_MEMORY
-      memory_id: null
-      memory_arn: null
-      memory_name: null
+      mode: SEMANTIC_MEMORY
+      memory_id: slt_agent_memory-gaSv4XEoe1
+      memory_arn: arn:aws:bedrock-agentcore:us-east-1:248746142974:memory/slt_agent_memory-gaSv4XEoe1
+      memory_name: slt_agent_memory-gaSv4XEoe1
       event_expiry_days: 30
       first_invoke_memory_check_done: false
       was_created_by_toolkit: false
